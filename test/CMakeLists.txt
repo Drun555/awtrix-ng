@@ -50,6 +50,10 @@ foreach(TEST_DIR IN LISTS TEST_DIRS)
     target_sources("${TEST_NAME}" PRIVATE "${TEST_DIR}/jpeg_decoder.c")
     target_include_directories("${TEST_NAME}" PRIVATE "${AWTRIX_ROOT}/lib/TJpg_Decoder/src")
   endif()
+  if(TEST_NAME STREQUAL "test_pixoo64mic")
+    target_include_directories("${TEST_NAME}" PRIVATE "${TEST_DIR}/stubs")
+    target_compile_definitions("${TEST_NAME}" PRIVATE AWTRIX_BOARD_PIXOO64)
+  endif()
   # These compile a file that is ESP32-only against the fakes in esp32_fakes/.
   if(TEST_NAME STREQUAL "test_scripthttpworker" OR TEST_NAME STREQUAL "test_hostresolver"
      OR TEST_NAME STREQUAL "test_sensorbus")

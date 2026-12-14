@@ -51,6 +51,7 @@
 #include "persistence/AssetProbe.h"
 #include "persistence/NvsSettings.h"
 #include "persistence/ScriptStore.h"
+#include "platform/esp32/BoardMicrophone.h"
 #include "system/BootAnimator.h"
 #include "system/DeviceServices.h"
 #include "system/ExtMemPolicy.h"
@@ -133,6 +134,8 @@ void refreshCapabilities() {
   platform.lightSensor = g_board->hasLightSensor();
   platform.display.limits = kEspDisplayLimits;
   platform.display.estimatedWireTimeUs = g_board->estimatedWireTimeUs();
+  // Remote scripts run on the host. The clock sends no microphone samples there.
+  platform.microphonePcm = boardmic::available && g_cfg.scriptHost.empty();
   if (platform.display.configurable) {
     const int requestedWidth = espMatrixWidth(g_cfg.panelWidth, g_cfg.panels);
     platform.display.requestedWidth = requestedWidth > 0 ? requestedWidth : kEspDisplayLimits.minWidth;
@@ -396,6 +399,7 @@ void setup() {
       return g_radio->analysis(now, out);
     };
 #endif
+  boardmic::connect(g_scriptSvc);
   g_scriptIcon.setLog([](const std::string& s) { logf("[icons] %s", s.c_str()); });
   g_scriptSvc.freeHeap = [] {
     return heap_caps_get_free_size(scriptBufferHeapCaps());
@@ -494,6 +498,7 @@ void loop() {
   probe::begin();
   const int64_t now = monotonicMs();
   g_runtime->beginFrame(now);
+  boardmic::tick(now);
   // Collapses a burst of settings changes into one NVS write; every write costs erase budget.
   if (g_settingsDirty && g_settingsSaver.due(now)) {
     nvs::saveSettings(g_engine->state().settings());
