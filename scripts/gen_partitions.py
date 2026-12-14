@@ -136,6 +136,9 @@ def _standalone(argv):
 
 
 def _platformio():
+    # Fixed-layout devices retain the partition offsets their factory bootloader uses.
+    if env.GetProjectOption("board_build.partitions", ""):
+        return
     board = env.BoardConfig()  # noqa: F821 - injected by SCons
     soc = board.get("build.mcu")
     flash = parse_flash_size(board.get("upload.flash_size", "4MB"))

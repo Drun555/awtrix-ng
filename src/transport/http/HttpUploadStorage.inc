@@ -23,15 +23,6 @@ constexpr uint16_t kExpectedChipId = 0x0000;
 // variant follows the prefix in the same string so exactly one copy of the prefix exists in the
 // binary: a second one would be found first about half the time, with whatever bytes happen to
 // follow it read as the variant.
-#if defined(AWTRIX_SOC_ESP32S3)
-#if defined(CONFIG_SPIRAM_MODE_QUAD)
-#define AWTRIX_IMAGE_VARIANT "esp32s3-psram-quad"
-#else
-#define AWTRIX_IMAGE_VARIANT "esp32s3-psram-octal"
-#endif
-#else
-#define AWTRIX_IMAGE_VARIANT "esp32"
-#endif
 #define AWTRIX_IMAGE_MARKER_PREFIX "AWTRIX-NG-IMAGE/"
 // Referenced by the scan below, which is what keeps it in the binary; `used` covers the day that
 // reference moves behind a build flag. The prefix length comes from a sizeof, which emits nothing:
@@ -41,14 +32,6 @@ __attribute__((used)) const char kImageMarker[] =
 constexpr size_t kImageMarkerPrefixLen = sizeof(AWTRIX_IMAGE_MARKER_PREFIX) - 1;
 constexpr const char* kImageVariant = kImageMarker + kImageMarkerPrefixLen;
 constexpr size_t kImageVariantMaxLen = 31;
-
-// A friendlier name for the variant an image announces, for the message the upload is refused with.
-const char* variantName(const std::string& variant) {
-  if (variant == "esp32") return "ESP32";
-  if (variant == "esp32s3-psram-octal") return "ESP32-S3 octal";
-  if (variant == "esp32s3-psram-quad") return "ESP32-S3 quad";
-  return "unknown board";
-}
 
 const char* chipIdName(uint16_t id) {
   switch (id) {

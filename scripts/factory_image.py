@@ -69,6 +69,9 @@ def default_name(env, flash_size):
 
 
 def build_one(env, soc, flash_size, output):
+    if env == "awtrix_pixoo64":
+        raise SystemExit("factory_image: Pixoo 64 retains the device bootloader. "
+                         "Use the awtrix_pixoo64 serial upload target.")
     flash = gp.parse_flash_size(flash_size)
 
     build = os.path.join(ROOT, ".pio", "build", env)

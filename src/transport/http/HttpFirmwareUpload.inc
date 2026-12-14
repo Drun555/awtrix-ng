@@ -86,6 +86,14 @@ void HttpApiServer::handleUpdateUpload() {
     }
   } else if (up.status == UPLOAD_FILE_END) {
     if (!updateRequest_.accepting()) return;
+    // A legacy image may match the chip and still drive incompatible board wiring.
+    if (kUpdateImage.requireMarker && uploadWriteOk_ && !markerRead_) {
+      uploadWriteOk_ = false;
+      updateImageError_ = std::string("missing image marker for ") + variantName(kImageVariant) +
+                          "; upload " + kUpdateImageName;
+      updateRequest_.fail(api::errorResult(400, "wrongChip", updateImageError_.c_str()));
+      return;
+    }
     if (uploadWriteOk_) {
       // FILE_END only closes one multipart part. Activation waits for the complete
       // request, so an extra file, parser failure or failed final auth cannot select it.
