@@ -387,7 +387,7 @@ static void forEachEffect(Fn fn) {
 
 static void test_every_effect_is_safe_on_every_panel_size() {
   const int sizes[][2] = {{1, 8}, {4, 8}, {8, 8}, {16, 8}, {32, 8}, {37, 8}, {64, 8},
-                          {128, 8}, {32, 16}, {64, 16}, {52, 16}, {64, 32}, {128, 32}};
+                          {128, 8}, {32, 16}, {64, 16}, {52, 16}, {64, 32}, {128, 32}, {64, 64}};
   forEachEffect([&](IEffect& e) {
     for (const auto& sz : sizes) {
       Canvas c(sz[0], sz[1]);

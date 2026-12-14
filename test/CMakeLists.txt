@@ -118,6 +118,22 @@ if(WIN32)
 endif()
 add_test(NAME test_settings_esp32 COMMAND test_settings_esp32)
 
+add_executable(test_settings_pixoo64
+  platform_settings/pixoo64.cpp
+  "${AWTRIX_ROOT}/src/core/render/MatrixLayout.cpp"
+  "${AWTRIX_ROOT}/src/persistence/DeviceConfigJson.cpp"
+  "${AWTRIX_ROOT}/src/persistence/SystemConfigApply.cpp"
+  "${AWTRIX_ROOT}/src/platform/esp32/settings/Config.cpp"
+)
+target_include_directories(test_settings_pixoo64 PRIVATE
+  "${AWTRIX_ROOT}/src/platform/esp32/include" "${AWTRIX_ROOT}/src")
+target_compile_definitions(test_settings_pixoo64 PRIVATE AWTRIX_BOARD_PIXOO64)
+target_link_libraries(test_settings_pixoo64 PRIVATE awtrix_json unity awtrix_warnings)
+if(WIN32)
+  target_link_options(test_settings_pixoo64 PRIVATE -static-libstdc++ -static-libgcc)
+endif()
+add_test(NAME test_settings_pixoo64 COMMAND test_settings_pixoo64)
+
 add_test(NAME test_font_compact_tables
   COMMAND "${CMAKE_COMMAND}" "-DNM=${CMAKE_NM}" "-DBINARY=$<TARGET_FILE:test_font_compact>"
           -P "${CMAKE_CURRENT_LIST_DIR}/check_compact_fonts.cmake")

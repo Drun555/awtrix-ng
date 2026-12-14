@@ -6,6 +6,7 @@
 #include "../Visuals.h"
 
 #include "core/ApplicationRuntime.h"
+#include "core/api/ApiRouter.h"
 #include "core/ScreenDisplay.h"
 #include "core/SettingsSaver.h"
 #include "core/script/ScriptSlots.h"
@@ -41,8 +42,8 @@ struct Rig {
   uint8_t brightness = 0;
   DefaultApps defaults;
   ApplicationRuntime runtime;
-  explicit Rig(std::function<void(AppRegistry&)> configure = {})
-      : runtime(32, 8, {audio, display, system, clock, awtrixFontCatalog(), nullptr, nullptr,
+  explicit Rig(std::function<void(AppRegistry&)> configure = {}, int width = 32, int height = 8)
+      : runtime(width, height, {audio, display, system, clock, awtrixFontCatalog(), nullptr, nullptr,
                        [this](uint8_t value) { brightness = value; }}, registry(configure)) {}
   AppRegistry registry(const std::function<void(AppRegistry&)>& configure) {
     auto apps = defaults.registry();
@@ -56,6 +57,27 @@ struct Rig {
     runtime.render(now);
   }
 };
+
+void test_notification_draw_reaches_all_four_corners_of_a_square_display() {
+  Rig r({}, 64, 64);
+  TEST_ASSERT_TRUE(r.runtime.ready());
+  Command cmd;
+  api::HttpResult reply;
+  const auto route = api::routeHttp("POST", "/api/v1/notifications", R"({
+    "durationMs":10000,
+    "draw":[["line",0,63,63,63,"#444444"],["pixel",0,0,"#FF0000"],
+            ["pixel",63,0,"#00FF00"],["pixel",0,63,"#0000FF"],["pixel",63,63,"#FFFFFF"]]
+  })", cmd, reply);
+  TEST_ASSERT_TRUE(route == api::RouteOutcome::Routed);
+  TEST_ASSERT_TRUE(r.runtime.engine().execute(cmd) == DispatchResult::Ok);
+  r.frame(0);
+  const Canvas& c = r.runtime.canvas();
+  TEST_ASSERT_EQUAL_HEX32(0xFF0000, c.getPixel(0, 0));
+  TEST_ASSERT_EQUAL_HEX32(0x00FF00, c.getPixel(63, 0));
+  TEST_ASSERT_EQUAL_HEX32(0x0000FF, c.getPixel(0, 63));
+  TEST_ASSERT_EQUAL_HEX32(0x444444, c.getPixel(32, 63));
+  TEST_ASSERT_EQUAL_HEX32(0xFFFFFF, c.getPixel(63, 63));
+}
 
 void test_a_clock_with_a_script_host_runs_no_vm_and_lists_the_host_apps() {
   Rig r;
@@ -612,6 +634,7 @@ void setUp() {}
 void tearDown() {}
 int main(int, char**) {
   UNITY_BEGIN();
+  RUN_TEST(test_notification_draw_reaches_all_four_corners_of_a_square_display);
   RUN_TEST(test_disabled_scripts_keep_sources_editable_without_a_vm);
   RUN_TEST(test_boot_restores_modules_before_apps_that_import_them);
   RUN_TEST(test_screen_publisher_sends_the_current_canvas);
