@@ -218,6 +218,10 @@ int main() {
         "ready round trip");
   check(decodeSupervisorMessage(encodeReady({"headless", 64, 16, false}), message) && !message.ready.input,
         "a headless runtime reports ready without input");
+  check(decodeSupervisorMessage(encodeReady({"headless", 64, 64, false}), message) &&
+            message.ready.height == 64, "a square headless frame fits the pixel budget");
+  check(encodeReady({"headless", 65, 64, false}).empty() && encodeReady({"headless", 8, 65, false}).empty() &&
+            encodeReady({"tc002", 64, 64, false}).empty(), "host and physical panel limits apply separately");
   check(encodeReady({"headless", 52, 16, true}).empty() && encodeReady({"tc002", 52, 0, true}).empty() &&
             encodeReady({"esp32", 32, 8, false}).empty() && encodeReady({"tc002", 200, 16, true}).empty(),
         "input without the TC002, an empty or oversized frame and unknown boards are not encoded");

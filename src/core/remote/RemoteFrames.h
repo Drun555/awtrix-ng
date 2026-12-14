@@ -78,7 +78,7 @@ class RemoteFrames {
   std::unique_ptr<uint8_t[]> building_;
   std::string buildingApp_;
   uint16_t buildingStamp_ = 0;
-  uint32_t rowsIn_ = 0;
+  uint64_t rowsIn_ = 0;
 
   bool synced_ = false;
   int64_t lastHostMs_ = 0;

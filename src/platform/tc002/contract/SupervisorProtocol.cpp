@@ -1,4 +1,5 @@
 #include "core/Sha256Hex.h"
+#include "core/render/DisplayProfile.h"
 #include "core/render/TextEncoding.h"
 #include "platform/tc002/contract/SupervisorProtocol.h"
 
@@ -9,6 +10,7 @@
 #include "core/api/JsonWriter.h"
 #include "platform/tc002/contract/Pcm16.h"
 #include "platform/tc002/contract/ReleaseName.h"
+#include "platform/tc002/contract/tc002_layout.h"
 
 namespace awtrix {
 namespace tc002 {
@@ -129,8 +131,9 @@ bool readLink(const api::JsonReader& value, WifiLink& out) {
 }
 
 bool validReady(const RuntimeReady& ready) {
-  return (ready.board == "tc002" || ready.board == "headless") && ready.width >= 8 && ready.width <= 128 &&
-         ready.height >= 8 && ready.height <= 32 && (!ready.input || ready.board == "tc002");
+  if (ready.board == "tc002")
+    return ready.width == TC002_PANEL_WIDTH && ready.height == TC002_PANEL_HEIGHT;
+  return ready.board == "headless" && !ready.input && hostDisplayLimits().accepts(ready.width, ready.height);
 }
 
 MessageType typeFromName(std::string_view name) {
@@ -486,9 +489,10 @@ bool decodeSupervisorMessage(std::string_view datagram, SupervisorMessage& out) 
            validLogComponent(message.log.component) && readBounded(field("text"), kMaxLogText, message.log.text);
       break;
     case MessageType::Ready:
-      ok = readBounded(field("board"), 16, message.ready.board) && readInt(field("width"), 8, 128, message.ready.width) &&
-           readInt(field("height"), 8, 32, message.ready.height) && field("input").asBool(message.ready.input) &&
-           validReady(message.ready);
+      ok = readBounded(field("board"), 16, message.ready.board) &&
+           readInt(field("width"), 1, std::numeric_limits<int>::max(), message.ready.width) &&
+           readInt(field("height"), 1, std::numeric_limits<int>::max(), message.ready.height) &&
+           field("input").asBool(message.ready.input) && validReady(message.ready);
       break;
   }
   if (!ok) return false;

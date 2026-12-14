@@ -150,6 +150,30 @@ static uint32_t shown(RemoteFrames& f, int64_t nowMs) {
   return out.getPixel(0, 0);
 }
 
+static void checkTallFrame(int width, int height) {
+  RemoteFrames frames;
+  frames.begin(width, height);
+  frames.want("Weather", "");
+  Canvas src = filled(width, height, 0x102030);
+  src.setPixel(width - 1, height - 1, 0xABCDEF);
+  Canvas out(width, height);
+  for (int row = height - 1; row >= 0; --row) {
+    if (row != 32) frames.receive(part(src, "Weather", 1, row, 1), 0);
+  }
+  frames.receive(part(src, "Weather", 1, 0, 1), 0);
+  TEST_ASSERT_FALSE(frames.draw("Weather", out));
+  frames.receive(part(src, "Weather", 1, 32, 1), 0);
+  TEST_ASSERT_TRUE(frames.draw("Weather", out));
+  TEST_ASSERT_EQUAL_HEX32(0x102030, out.getPixel(0, 32));
+  TEST_ASSERT_EQUAL_HEX32(0xABCDEF, out.getPixel(width - 1, height - 1));
+}
+
+static void test_tall_frames_wait_for_every_row() {
+  checkTallFrame(64, 33);
+  checkTallFrame(48, 56);
+  checkTallFrame(64, 64);
+}
+
 static void send(RemoteFrames& f, uint16_t stampMs, int64_t nowMs) {
   f.receive(part(filled(32, 8, stampMs), "Game", stampMs, 0, 8), nowMs);
 }
@@ -234,6 +258,7 @@ int main(int, char**) {
   RUN_TEST(test_wanting_other_apps_frees_the_old_pictures);
   RUN_TEST(test_a_frame_of_another_size_is_ignored);
   RUN_TEST(test_a_wide_frame_in_three_parts_shows_whole);
+  RUN_TEST(test_tall_frames_wait_for_every_row);
   RUN_TEST(test_a_frame_waits_for_its_time);
   RUN_TEST(test_a_burst_is_played_out_frame_by_frame);
   RUN_TEST(test_a_late_frame_never_steps_back);

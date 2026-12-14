@@ -3,6 +3,7 @@
 #include <cstdio>
 #include <string>
 
+#include "core/render/DisplayProfile.h"
 #include "platform/posix/Text.h"
 
 namespace awtrix::remote {
@@ -36,8 +37,8 @@ bool readValue(const std::string& arg, const char* value, RunnerOptions& o) {
   if (arg == "--key-file") return setOnce(o.keyFile, value);
   if (arg == "--clock-url") return setOnce(o.clockUrl, value);
   if (arg == "--port") o.port = number(value, 1024, 65535);
-  else if (arg == "--width") o.width = number(value, 8, 128);
-  else if (arg == "--height") o.height = number(value, 8, 32);
+  else if (arg == "--width") o.width = number(value, hostDisplayLimits().minWidth, hostDisplayLimits().maxWidth);
+  else if (arg == "--height") o.height = number(value, hostDisplayLimits().minHeight, hostDisplayLimits().maxHeight);
   else if (arg == "--idle") o.idleSeconds = number(value, 1, 86400);
   else return false;
   return true;
@@ -51,8 +52,9 @@ int parseRunnerOptions(int argc, char** argv, RunnerOptions& o) {
     if (arg == "--help") { usage(); return 0; }
     if (i + 1 == argc || !readValue(arg, argv[++i], o)) { usage(); return 2; }
   }
-  if (o.data.empty() || o.clock.empty() || o.keyFile.empty() || o.clockUrl.empty() || o.port < 0 || o.width < 0 ||
-      o.height < 0 || o.idleSeconds < 0) {
+  const bool supported = hostDisplayLimits().accepts(o.width, o.height);
+  if (o.data.empty() || o.clock.empty() || o.keyFile.empty() || o.clockUrl.empty() || o.port < 0 ||
+      !supported || o.idleSeconds < 0) {
     usage();
     return 2;
   }

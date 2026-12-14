@@ -188,8 +188,23 @@ static void test_capabilities_leave_out_a_wire_time_nobody_estimated() {
   TEST_ASSERT_FALSE(api::present(api::memberValue(display, "wireTimeIsEstimate")));
 }
 
+static void test_host_geometry_is_bounded_by_rows_and_pixels() {
+  const auto limits = hostDisplayLimits();
+  for (int height : {8, 16, 32, 33, 48, 63, 64}) {
+    TEST_ASSERT_TRUE(limits.accepts(64, height));
+  }
+  TEST_ASSERT_TRUE(limits.accepts(128, 32));
+  TEST_ASSERT_TRUE(limits.accepts(32, 64));
+  TEST_ASSERT_FALSE(limits.accepts(65, 64));
+  TEST_ASSERT_FALSE(limits.accepts(32, 65));
+  TEST_ASSERT_FALSE(limits.accepts(129, 8));
+  TEST_ASSERT_FALSE(limits.accepts(32, 0));
+  TEST_ASSERT_FALSE(limits.accepts((int64_t{1} << 32) + 32, 8));
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
+  RUN_TEST(test_host_geometry_is_bounded_by_rows_and_pixels);
   RUN_TEST(test_logical_geometry_does_not_change_esp_wiring);
   RUN_TEST(test_native_canvas_and_screen_keep_every_physical_pixel);
   RUN_TEST(test_payload_coordinates_are_unscaled_on_native_display);

@@ -8,23 +8,25 @@
 
 #include "core/FrameClock.h"
 #include "core/net/RgbRows.h"
+#include "core/render/DisplayProfile.h"
 
 namespace awtrix {
 namespace remote {
 
 namespace {
-constexpr int kMaxHeight = 32;
+constexpr int kMaxHeight = std::numeric_limits<uint64_t>::digits;
+static_assert(hostDisplayLimits().maxHeight <= kMaxHeight, "every host row must fit the frame mask");
 constexpr int64_t kJumpMs = 1000;
 constexpr int64_t kLongAgo = std::numeric_limits<int64_t>::min();
 
-uint32_t allRows(int height) {
-  return height >= kMaxHeight ? 0xFFFFFFFFu : ((1u << height) - 1u);
+uint64_t allRows(int height) {
+  return height >= kMaxHeight ? UINT64_MAX : ((uint64_t{1} << height) - 1);
 }
 }
 
 void RemoteFrames::begin(int width, int height) {
   width_ = width;
-  height_ = height > kMaxHeight ? kMaxHeight : height;
+  height_ = std::min(height, kMaxHeight);
   frameBytes_ = static_cast<std::size_t>(width_) * height_ * 3u;
   const std::size_t fits = frameBytes_ ? kQueueBytes / frameBytes_ : 0;
   queue_ = static_cast<int>(std::clamp<std::size_t>(fits, kMinQueue, kMaxQueue));
@@ -172,7 +174,8 @@ void RemoteFrames::receive(const wire::Frame& frame, int64_t nowMs) {
   if (!building_) building_.reset(new (std::nothrow) uint8_t[frameBytes_]);
   if (!building_) return;
   std::memcpy(building_.get() + frame.firstRow * rowBytes, frame.rgb, frame.rows * rowBytes);
-  for (int row = frame.firstRow; row < frame.firstRow + frame.rows; ++row) rowsIn_ |= 1u << row;
+  for (int row = frame.firstRow; row < frame.firstRow + frame.rows; ++row)
+    rowsIn_ |= uint64_t{1} << row;
   if (rowsIn_ != allRows(height_)) return;
   resetBuilding();
   const int64_t hostMs = unwrap(frame.stampMs);

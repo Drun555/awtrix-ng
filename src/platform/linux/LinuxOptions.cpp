@@ -5,6 +5,7 @@
 #include <utility>
 
 #include "core/Sha256Hex.h"
+#include "core/render/DisplayProfile.h"
 #include "platform/posix/Text.h"
 #include "platform/tc002/contract/RuntimeContract.h"
 
@@ -81,8 +82,8 @@ bool readValue(const std::string& arg, const char* value, LinuxOptions& o) {
   }
   else if (arg == "--webui") o.webui = value;
   else if (arg == "--port") o.port = number(value, 1, 65535);
-  else if (arg == "--width") o.width = number(value, 8, 128);
-  else if (arg == "--height") o.height = number(value, 8, 32);
+  else if (arg == "--width") o.width = number(value, hostDisplayLimits().minWidth, hostDisplayLimits().maxWidth);
+  else if (arg == "--height") o.height = number(value, hostDisplayLimits().minHeight, hostDisplayLimits().maxHeight);
   else if (arg == "--credentials-file") o.administration.credentialsFile = value;
   else if (arg == "--tls-cert") o.administration.certificateFile = value;
   else if (arg == "--tls-key") o.administration.privateKeyFile = value;
@@ -136,7 +137,9 @@ int parseLinuxOptions(int argc, char** argv, LinuxOptions& o) {
     std::fprintf(stderr, "%s requires --supervisor-fd\n", tc002::kBluetoothFlag); return 2;
   }
   if (!o.administration.lan && o.port > 0 && o.port < 1024) o.port = -1;
-  if (o.data.empty() || o.port < 0 || o.width < 0 || o.height < 0) { usage(); return 2; }
+  if (o.data.empty() || o.port < 0 || !hostDisplayLimits().accepts(o.width, o.height)) {
+    usage(); return 2;
+  }
   if (o.boardType != "headless" && o.boardType != "tc002") {
     std::fputs("Board must be headless or tc002\n", stderr); return 2;
   }

@@ -15,6 +15,7 @@
 #include "core/api/HttpProtocol.h"
 #include "core/api/JsonReader.h"
 #include "core/api/JsonWriter.h"
+#include "core/render/DisplayProfile.h"
 #include "platform/host/Log.h"
 #include "platform/host/Process.h"
 #include "platform/host/Socket.h"
@@ -211,8 +212,6 @@ int serve(Options& o) {
     long long width = 0, height = 0;
     api::memberValue(json, "width").asLong(width);
     api::memberValue(json, "height").asLong(height);
-    record.width = static_cast<int>(width);
-    record.height = static_cast<int>(height);
     const std::string board = api::memberText(json, "board");
     auto refuse = [&res](int status, const char* code, const char* message) {
       res.status = status;
@@ -220,8 +219,10 @@ int serve(Options& o) {
     };
     if (!ClockStore::validUid(record.uid)) return refuse(422, "validationFailed", "uid must be hex digits");
     if (board == "tc002") return refuse(422, "boardNotSupported", "this clock runs its own scripts");
-    if (record.height != 8 || record.width < 32 || record.width > 128)
-      return refuse(422, "panelNotSupported", "panel must be 8 high, 32 to 128 wide");
+    if (!hostDisplayLimits().accepts(width, height))
+      return refuse(422, "panelNotSupported", "display dimensions exceed the script host limits");
+    record.width = static_cast<int>(width);
+    record.height = static_cast<int>(height);
     if (record.clockUrl.rfind("http://", 0) != 0 || record.clockUrl.size() > 128)
       return refuse(422, "validationFailed", "clock must be http://address");
     std::unique_lock<std::mutex> lock(mutex);

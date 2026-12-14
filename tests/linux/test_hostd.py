@@ -114,18 +114,32 @@ def run_guards(host_binary, linux_binary, webui):
             assert code == 413, code
             assert call("GET", base + "/api/v1/status")[0] == 200, "a refused body leaves the host running"
 
-            pairing = {"uid": "c0ffee", "name": "desk", "width": 32, "height": 8, "board": "awtrixng",
+            pairing = {"uid": "c0ffee", "name": "desk", "width": 64, "height": 64, "board": "awtrixng",
                        "clock": "http://127.0.0.1:9"}
             code, headers, body = exchange("POST", base + "/api/v1/pair",
                                            json.dumps({**pairing, "code": json.loads(status()[2])["code"]}).encode(),
                                            json_type)
             assert code == 200 and headers.get("access-control-allow-origin") == "*", (code, headers, body)
             paired = json.loads(body)
+            code, caps = call("GET", f"http://127.0.0.1:{paired['port']}/api/v1/capabilities",
+                              headers={"Authorization": "Bearer " + paired["key"]})
+            assert code == 200 and caps["display"]["width"] == caps["display"]["height"] == 64, caps
+            assert caps["display"]["ready"] and caps["display"]["maxHeight"] == 64, caps
             assert paired["scriptHost"] == f"192.0.2.7:{paired['port']}", paired
             assert paired["url"] == "http://" + paired["scriptHost"], paired
             key_file = Path(state) / "clocks" / "c0ffee" / "key"
             assert stat.S_IMODE(key_file.stat().st_mode) == 0o600, oct(key_file.stat().st_mode)
             assert key_file.read_text().strip() == paired["key"]
+
+            rectangle = {**pairing, "uid": "c0ffee02", "width": 48, "height": 56,
+                         "code": json.loads(status()[2])["code"]}
+            code, second = call("POST", base + "/api/v1/pair", rectangle)
+            assert code == 200, second
+            auth = {"Authorization": "Bearer " + second["key"]}
+            code, caps = call("GET", f"http://127.0.0.1:{second['port']}/api/v1/capabilities", headers=auth)
+            assert code == 200 and caps["display"]["ready"], caps
+            assert (caps["display"]["width"], caps["display"]["height"]) == (48, 56), caps
+            assert call("DELETE", base + "/api/v1/pair/c0ffee02", headers=auth)[0] == 200
 
             for _ in range(5):
                 code, headers, _ = exchange("POST", base + "/api/v1/pair",
@@ -174,7 +188,10 @@ def run(host_binary, linux_binary, webui):
             assert call("POST", base + "/api/v1/pair", {**pairing, "code": "000000x"})[0] == 403
             assert call("POST", base + "/api/v1/pair", {**pairing, "board": "tc002",
                                                         "code": status["code"]})[0] == 422
-            assert call("POST", base + "/api/v1/pair", {**pairing, "height": 16, "code": status["code"]})[0] == 422
+            for width, height in [(7, 8), (129, 8), (32, 7), (32, 65), (65, 64), (2**32 + 32, 8)]:
+                code, error = call("POST", base + "/api/v1/pair",
+                                   {**pairing, "width": width, "height": height, "code": status["code"]})
+                assert code == 422 and error["error"]["code"] == "panelNotSupported", (width, height, error)
             code, paired = call("POST", base + "/api/v1/pair", {**pairing, "code": status["code"]})
             assert code == 200, paired
             key, url = paired["key"], paired["url"]

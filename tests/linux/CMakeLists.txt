@@ -50,6 +50,8 @@ if(NOT TARGET awtrix-linux)
   return()
 endif()
 
+add_awtrix_test(NAME linux-display-options SOURCES test_display_options.cpp
+  "${linux}/LinuxOptions.cpp" "${linux}/remote/RunnerOptions.cpp" LIBRARIES awtrix_core)
 add_awtrix_test(NAME posix-files SOURCES test_posix_files.cpp LIBRARIES awtrix_posix)
 target_link_options(posix-files-test PRIVATE -Wl,--wrap=fsync)
 add_awtrix_test(NAME linux-cover-fetch SOURCES test_cover_fetch.cpp "${linux}/iphone/LinuxCoverFetch.cpp"
