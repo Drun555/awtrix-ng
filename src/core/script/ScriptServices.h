@@ -167,6 +167,8 @@ struct ScriptServices {
   std::function<bool(int64_t nowMs, bool onScreen, audio::FrameStats& out)> audioStats;
   std::function<bool(const std::string& name, std::string& out)> readSource;
   std::function<bool(const std::string& name, std::string& out)> readStore;
+  // Provide before VM initialization to expose music.pitch(). Same listen policy as audioStats.
+  float (*musicPitch)(int64_t nowMs, bool onScreen) = nullptr;
 };
 
 }

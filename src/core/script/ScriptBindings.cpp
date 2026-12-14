@@ -17,6 +17,7 @@
 #include "core/api/JsonReader.h"
 #include "core/api/JsonWriter.h"
 #include "core/apps/IApp.h"
+#include "core/audio/AudioStatsRing.h"
 #include "core/effects/EffectRegistry.h"
 #include "core/effects/IEffect.h"
 #include "core/render/Canvas.h"
@@ -1090,23 +1091,37 @@ int b_sound_playing(bvm* vm) {
   be_return(vm);
 }
 
-// Fetched once per frame: bands(), level() and beat() in one draw() must agree, and the ring
-// reports a beat only once, so a second fetch would swallow it. The first reading of a frame
-// decides whether a microphone may start listening; a later draw() in it asks a frame later.
+// Keep one snapshot for all music.* reads in a frame. A drawing script can start
+// listening even when a background script already polled in the same frame.
 struct AudioCache {
   int64_t frameMs = -1;
   bool fresh = false;
+  bool onScreenDemand = false;
+  bool pendingBeat = false;
   audio::FrameStats stats;
 };
 AudioCache g_audio;
 
 const audio::FrameStats& audioStats(bool& fresh) {
   const int64_t now = g_ctx.rctx ? g_ctx.rctx->nowMs : nowMs();
+  const bool onScreen = g_ctx.canvas != nullptr;
   if (now != g_audio.frameMs) {
+    const bool carryBeat = g_audio.pendingBeat && now > g_audio.frameMs &&
+                           now - g_audio.frameMs <= audio::StatsRing::kStaleMs;
     g_audio.frameMs = now;
+    g_audio.onScreenDemand = onScreen;
     g_audio.fresh = g_svc && g_svc->audioStats &&
-                    g_svc->audioStats(now, g_ctx.canvas != nullptr, g_audio.stats);
+                    g_svc->audioStats(now, onScreen, g_audio.stats);
     if (!g_audio.fresh) g_audio.stats = audio::FrameStats{};
+    else if (carryBeat) g_audio.stats.beat = true;
+    g_audio.pendingBeat = false;
+  } else if (onScreen && !g_audio.onScreenDemand) {
+    g_audio.onScreenDemand = true;
+    // The demand callback also reads the source. It may consume a beat that
+    // arrived after the snapshot; surface it at the next read if still fresh.
+    audio::FrameStats later;
+    if (g_svc && g_svc->audioStats && g_svc->audioStats(now, true, later))
+      g_audio.pendingBeat = later.beat && !g_audio.stats.beat;
   }
   fresh = g_audio.fresh;
   return g_audio.stats;
@@ -1152,6 +1167,13 @@ int b_music_playing(bvm* vm) {
   const RuntimeState* rt = runtime();
   const bool other = g_svc && g_svc->application && g_svc->application->audioPlaying();
   be_pushbool(vm, (rt && rt->radioPlaying) || other);
+  be_return(vm);
+}
+
+int b_music_pitch(bvm* vm) {
+  const int64_t now = g_ctx.rctx ? g_ctx.rctx->nowMs : nowMs();
+  const float hz = g_svc && g_svc->musicPitch ? g_svc->musicPitch(now, g_ctx.canvas != nullptr) : 0.f;
+  be_pushreal(vm, static_cast<breal>(hz));
   be_return(vm);
 }
 
@@ -1339,6 +1361,16 @@ bool installBindings(BerryVM& vm, std::string& err) {
   if (!vm.loadSolidifiedPrelude()) {
     err = "prelude: " + vm.lastError();
     return false;
+  }
+  if (g_svc && g_svc->musicPitch) {
+    be_getglobal(b, "music");
+    be_pushntvfunction(b, b_music_pitch);
+    const bool installed = be_setmember(b, -2, "pitch");
+    be_pop(b, 2);
+    if (!installed) {
+      err = "prelude: cannot install music.pitch";
+      return false;
+    }
   }
   return true;
 }

@@ -134,6 +134,54 @@ static void test_only_a_drawing_app_is_on_screen() {
   TEST_ASSERT_FALSE(g_onScreen);
 }
 
+static void test_background_poll_then_draw_keeps_listening_and_shares_one_snapshot() {
+  Canvas canvas(32, 8);
+  for (int64_t now : {0, 24, 48}) {
+    g_stats.level = 9;
+    g_stats.beat = true;
+    const int before = g_calls;
+    g_log.clear();
+    run("log(str(music.level()))", now);
+    TEST_ASSERT_EQUAL_INT(before + 1, g_calls);
+    TEST_ASSERT_FALSE(g_onScreen);
+    TEST_ASSERT_TRUE(logged("9"));
+
+    // A second read from the ring may have new levels and has consumed the first beat.
+    g_stats.level = 87;
+    g_stats.beat = false;
+    g_log.clear();
+    run("log(str(music.level()) + '/' + str(music.beat()))", now, &canvas);
+    TEST_ASSERT_TRUE(logged("9/true"));
+    TEST_ASSERT_TRUE(g_onScreen);
+    run("music.level()", now);
+    run("music.beat()", now, &canvas);
+    TEST_ASSERT_EQUAL_INT(before + 2, g_calls);
+  }
+}
+
+static void test_beat_arriving_during_foreground_demand_survives_to_the_next_frame() {
+  Canvas canvas(32, 8);
+  run("music.level()", 0);
+  g_stats.beat = true;
+  run("log(str(music.beat()))", 0, &canvas);
+  TEST_ASSERT_TRUE(logged("false"));
+  g_stats.beat = false;
+  g_log.clear();
+  run("log(str(music.beat()))", 24, &canvas);
+  TEST_ASSERT_TRUE(logged("true"));
+  g_log.clear();
+  run("log(str(music.beat()))", 48, &canvas);
+  TEST_ASSERT_TRUE(logged("false"));
+
+  run("music.level()", 72);
+  g_stats.beat = true;
+  run("music.level()", 72, &canvas);
+  g_stats.beat = false;
+  g_log.clear();
+  run("log(str(music.beat()))", 2072, &canvas);
+  TEST_ASSERT_TRUE(logged("false"));
+}
+
 static void test_station_and_title_follow_the_playing_station() {
   g_rt.radioPlaying = true;
   g_rt.radioStation = "SWR3";
@@ -159,6 +207,30 @@ static void test_bar_chart_takes_bands_directly() {
   TEST_ASSERT_EQUAL_HEX32(0u, c.getPixel(2, 7));
 }
 
+static void test_pitch_is_absent_without_a_provider() {
+  script::BerryVM vm;
+  std::string err;
+  TEST_ASSERT_TRUE_MESSAGE(script::installBindings(vm, err), err.c_str());
+  TEST_ASSERT_FALSE(vm.load("return music.pitch"));
+  TEST_ASSERT_NOT_EQUAL(std::string::npos, vm.lastError().find("no member 'pitch'"));
+}
+
+static void test_pitch_only_requests_input_from_draw() {
+  g_svc.musicPitch = [](int64_t now, bool onScreen) -> float {
+    g_onScreen = onScreen;
+    ++g_calls;
+    return now == 123 ? 440.f : 0.f;
+  };
+  run("log(str(int(music.pitch())))", 122);
+  TEST_ASSERT_TRUE(logged("0"));
+  TEST_ASSERT_FALSE(g_onScreen);
+  Canvas c(64, 64);
+  run("log(str(int(music.pitch())))", 123, &c);
+  TEST_ASSERT_TRUE(logged("440"));
+  TEST_ASSERT_TRUE(g_onScreen);
+  TEST_ASSERT_EQUAL_INT(2, g_calls);
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_without_a_service_everything_is_zero_never_nil);
@@ -170,8 +242,12 @@ int main(int, char**) {
   RUN_TEST(test_playback_query_does_not_start_microphone_analysis);
   RUN_TEST(test_one_fetch_per_frame);
   RUN_TEST(test_only_a_drawing_app_is_on_screen);
+  RUN_TEST(test_background_poll_then_draw_keeps_listening_and_shares_one_snapshot);
+  RUN_TEST(test_beat_arriving_during_foreground_demand_survives_to_the_next_frame);
   RUN_TEST(test_station_and_title_follow_the_playing_station);
   RUN_TEST(test_station_and_title_are_empty_once_the_radio_stops);
   RUN_TEST(test_bar_chart_takes_bands_directly);
+  RUN_TEST(test_pitch_is_absent_without_a_provider);
+  RUN_TEST(test_pitch_only_requests_input_from_draw);
   return UNITY_END();
 }
