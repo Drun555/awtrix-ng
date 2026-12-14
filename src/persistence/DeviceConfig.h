@@ -46,13 +46,13 @@ struct DeviceConfig : PlatformConfig {
   float ldrFactor = 1.0f, ldrGamma = 2.2f;
   bool ldrOnGround = false;
   long brightnessSmoothing = 10000;
-  int panelWidth = 32;
+  int panelWidth = kEspDisplayLimits.minWidth;
   int panels = 1;
   mutable bool persistencePending = false;
   PanelStart panelStart = PanelStart::TopLeft;
   Wiring panelWiring = Wiring::Rows;
-  PanelColorOrder panelColorOrder = PanelColorOrder::Grb;
-  bool panelSerpentine = true;
+  PanelColorOrder panelColorOrder = kDefaultColorOrder;
+  bool panelSerpentine = kDefaultSerpentine;
   bool panelChainReverse = false, panelChainSerpentine = false;
   bool mirror = false, rotate = false, swapButtons = false;
   bool dfplayer = false;

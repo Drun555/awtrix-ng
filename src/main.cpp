@@ -125,15 +125,18 @@ void* allocateFrame(std::size_t bytes) {
 }
 
 void refreshCapabilities() {
-  PlatformDescriptor platform{"esp32", {g_board->matrixWidth(), g_board->matrixHeight(), true}};
+  PlatformDescriptor platform{"esp32", {g_board->matrixWidth(), g_board->matrixHeight(),
+                                        g_cfg.panelConfigurable}, g_cfg.gpioConfigurable};
 #if defined(AWTRIX_SOC_ESP32S3)
   platform.id = "esp32s3";
 #endif
   platform.lightSensor = g_board->hasLightSensor();
   platform.display.limits = kEspDisplayLimits;
-  const int requestedWidth = espMatrixWidth(g_cfg.panelWidth, g_cfg.panels);
-  platform.display.requestedWidth = requestedWidth > 0 ? requestedWidth : kMatrixWidthMin;
-  platform.display.estimatedWireTimeUs = static_cast<uint32_t>(platform.display.pixelCount() * 30u);
+  platform.display.estimatedWireTimeUs = g_board->estimatedWireTimeUs();
+  if (platform.display.configurable) {
+    const int requestedWidth = espMatrixWidth(g_cfg.panelWidth, g_cfg.panels);
+    platform.display.requestedWidth = requestedWidth > 0 ? requestedWidth : kEspDisplayLimits.minWidth;
+  }
   platform.display.ready = g_board->displayReady() && g_runtime->ready();
   const api::CapabilityMembersFn hostModules = [](api::JsonWriter& w) {
     for (const char* module : remote::kHostModules) w.member(module, true);
@@ -259,25 +262,32 @@ void setup() {
   services.lightConfig = [] { return g_cfg.lightConfig(); };
   bootstrap::mirrorServices(services, g_mirror);
   g_builtinApps.reset(new DefaultApps);
-  g_runtime.reset(new ApplicationRuntime(g_board->matrixWidth(), g_board->matrixHeight(), services,
-                                          g_builtinApps->registry()));
-  if (!g_runtime->ready()) {
-    logf("matrix: no frame memory, using 32x8");
+  const MatrixLayout defaults;
+  auto createRuntime = [&] {
+    g_runtime.reset(new ApplicationRuntime(g_board->matrixWidth(), g_board->matrixHeight(), services,
+                                           g_builtinApps->registry()));
+    return g_runtime->ready();
+  };
+  auto fallback = [&](const char* reason) {
+    logf("matrix: %s, using %dx%d", reason, defaults.width(), defaults.height());
     g_runtime.reset();
-    g_board->setMatrixLayout(MatrixLayout{});
-    g_runtime.reset(new ApplicationRuntime(32, 8, services, g_builtinApps->registry()));
-  }
-  g_board->begin();
-  if (!g_board->displayReady() &&
-      (g_board->matrixWidth() != 32 || g_board->matrixHeight() != 8)) {
-    logf("matrix: no driver memory, using 32x8");
-    g_runtime.reset();
-    g_board->setMatrixLayout(MatrixLayout{});
-    g_runtime.reset(new ApplicationRuntime(32, 8, services, g_builtinApps->registry()));
-    g_runtime->ready();
+    g_board->setMatrixLayout(defaults);
+    return createRuntime();
+  };
+  bool framesReady = createRuntime();
+  if (!framesReady && cfg.panelConfigurable) framesReady = fallback("no frame memory");
+  if (framesReady || cfg.panelConfigurable) g_board->begin();
+  if (cfg.panelConfigurable && !g_board->displayReady() &&
+      (g_board->matrixWidth() != defaults.width() || g_board->matrixHeight() != defaults.height())) {
+    framesReady = fallback("no driver memory");
     g_board->begin();
   }
-  if (!g_runtime->ready()) logf("matrix: no frame memory");
+  if (!framesReady) {
+    logf("matrix: %s allocation failed (%dx%d, %u bytes per canvas), display unavailable",
+         g_runtime->canvas().valid() ? "transition canvas" : "main canvas",
+         g_board->matrixWidth(), g_board->matrixHeight(),
+         static_cast<unsigned>(g_board->matrixWidth() * g_board->matrixHeight() * sizeof(uint32_t)));
+  }
   g_scriptIcon.setPanelSize(g_board->matrixWidth(), g_board->matrixHeight());
   g_canvas = &g_runtime->canvas();
   g_engine = &g_runtime->engine();
@@ -311,12 +321,15 @@ void setup() {
   }
   const int64_t bootT0 = monotonicMs();
   auto showBootLogo = [bootT0] {
+    if (!g_board->displayReady()) return;
     render::drawBootLogo(*g_canvas, awtrixFont(), bootT0, monotonicMs());
     g_board->show(*g_canvas);
   };
   showBootLogo();
   const bool forceAp = holdingSelectAtBoot();
-  auto startBootAnim = [bootT0] { g_bootAnim.start(*g_board, *g_canvas, awtrixFont(), bootT0); };
+  auto startBootAnim = [bootT0] {
+    if (g_board->displayReady()) g_bootAnim.start(*g_board, *g_canvas, awtrixFont(), bootT0);
+  };
   // Network before the services that need it. forceAp skips the join attempt entirely; joining a
   // network from the provisioning portal reboots, so the whole setup below reruns with an IP.
   // The animation waits for the join loop: starting the radio blocks interrupts for longer than
@@ -434,7 +447,7 @@ void setup() {
   // Everything is up; hold the intro on screen for its full length even when setup got there
   // early, then show the version and address long enough to be read before the first app appears.
   g_bootAnim.stop();
-  if (!forceAp) {
+  if (!forceAp && g_board->displayReady()) {
     while (monotonicMs() < bootT0 + render::kBootIntroMs) {
       showBootLogo();
       delay(10);

@@ -98,6 +98,7 @@ set_tests_properties(test_font_compact PROPERTIES WORKING_DIRECTORY "${AWTRIX_RO
 
 add_executable(test_settings_esp32
   platform_settings/esp32.cpp
+  "${AWTRIX_ROOT}/src/platform/esp32/settings/Config.cpp"
   "${AWTRIX_ROOT}/src/core/render/ColorGrade.cpp"
   "${AWTRIX_ROOT}/src/persistence/DeviceConfigJson.cpp"
   "${AWTRIX_ROOT}/src/persistence/SystemConfigApply.cpp"

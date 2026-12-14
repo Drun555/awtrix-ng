@@ -2,7 +2,7 @@
 
 #include <string>
 
-#include "core/SocProfile.h"
+#include "platform_settings/Board.h"
 
 namespace awtrix {
 namespace pins {
@@ -52,9 +52,9 @@ inline bool validate(const PinSet& p, const SocProfile& soc, std::string& err) {
   };
   const Entry entries[] = {
       {"pinMatrix", p.matrix, true, true},
-      {"pinBtnLeft", p.btnLeft, p.btnLeft >= 0, true},
-      {"pinBtnSelect", p.btnSelect, p.btnSelect >= 0, true},
-      {"pinBtnRight", p.btnRight, p.btnRight >= 0, true},
+      {"pinBtnLeft", p.btnLeft, p.btnLeft >= 0, !soc.externallyPulledUpButtons.contains(p.btnLeft)},
+      {"pinBtnSelect", p.btnSelect, p.btnSelect >= 0, !soc.externallyPulledUpButtons.contains(p.btnSelect)},
+      {"pinBtnRight", p.btnRight, p.btnRight >= 0, !soc.externallyPulledUpButtons.contains(p.btnRight)},
       {"pinBattery", p.battery, p.battery >= 0, false},
       {"pinLdr", p.ldr, p.ldr >= 0, false},
       {"pinBuzzer", p.buzzer, p.buzzer >= 0, true},

@@ -27,6 +27,9 @@ bool pixelOn(uint32_t c) {
 }
 }
 
+// The SPI driver does not provide a timing estimate.
+uint32_t MatrixRenderer::estimatedWireTimeUs(const MatrixLayout&) { return 0; }
+
 bool MatrixRenderer::begin(int /*pin*/, const MatrixLayout& layout, uint8_t brightness) {
   if (g_lmd) return ready();
   layout_ = layout;

@@ -65,7 +65,8 @@ const char* const kLegacyMatrixKeys[] = {"mwidth", "matlay", "mtilew", "morient"
 void DeviceConfig::load() {
   Preferences p;
   p.begin(kNs, true);
-#define X(member, key, secret, need) cfgGet(p, key, member);
+  // A fixed board must keep its compiled wiring even with NVS from another image.
+#define X(member, key, secret, need) if (offers(ConfigNeed::need)) cfgGet(p, key, member);
   AWTRIX_CFG_FIELDS(X)
 #undef X
   p.end();
@@ -79,10 +80,12 @@ bool DeviceConfig::save() const {
     return false;
   }
   bool saved = true;
-  for (const auto& row : configfields::kRows)
+  for (const auto& row : configfields::kRows) {
+    if (!offers(row.need)) continue;
     if (!configfields::visit(*this, row, [handle](const char* key, const auto& value) {
           return cfgPut(handle, key, value);
         })) saved = false;
+  }
   for (const char* legacy : kLegacyMatrixKeys) {
     const esp_err_t status = nvs_erase_key(handle, legacy);
     if (status != ESP_OK && status != ESP_ERR_NVS_NOT_FOUND) saved = false;
@@ -92,10 +95,12 @@ bool DeviceConfig::save() const {
   // Confirm the values through a fresh handle before acknowledging durable configuration.
   Preferences p;
   if (!p.begin(kNs, true)) { persistencePending = true; return false; }
-  for (const auto& row : configfields::kRows)
+  for (const auto& row : configfields::kRows) {
+    if (!offers(row.need)) continue;
     if (!configfields::visit(*this, row, [&p](const char* key, const auto& value) {
           return cfgSame(p, key, value);
         })) saved = false;
+  }
   p.end();
   persistencePending = !saved;
   return saved;

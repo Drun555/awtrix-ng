@@ -99,6 +99,7 @@ struct SocProfile {
   RangeList rtc;
   PinList matrix;
   PinSet defaults;
+  PinList externallyPulledUpButtons{};
 };
 
 namespace detail {
@@ -173,7 +174,7 @@ inline const SocProfile& esp32s3Profile() {
   return p;
 }
 
-inline const SocProfile& activeProfile() {
+inline const SocProfile& defaultProfile() {
 #if defined(AWTRIX_SOC_ESP32S3)
   return esp32s3Profile();
 #else

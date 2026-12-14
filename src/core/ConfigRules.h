@@ -10,10 +10,10 @@
 #include <utility>
 
 #include "core/Sha256Hex.h"
-#include "core/SocProfile.h"
 #include "core/api/JsonReader.h"
 #include "core/remote/HostAddress.h"
 #include "core/render/MatrixLayout.h"
+#include "platform_settings/Board.h"
 
 namespace awtrix {
 namespace cfgrules {

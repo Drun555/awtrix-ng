@@ -18,6 +18,7 @@ class IBoard {
   virtual const char* name() const = 0;
   virtual int matrixWidth() const = 0;
   virtual int matrixHeight() const = 0;
+  virtual uint32_t estimatedWireTimeUs() const { return 0; }
   virtual bool displayReady() const { return true; }
 
   virtual void begin() = 0;

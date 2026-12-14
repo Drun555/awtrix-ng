@@ -6,21 +6,19 @@
 #include "core/StrCase.h"
 #include "core/render/PanelColorOrder.h"
 #include "core/render/DisplayProfile.h"
+#include "platform_settings/Board.h"
 
 namespace awtrix {
 
-inline constexpr int kMatrixHeight = 8;
-inline constexpr int kMatrixWidthMin = 32;
-inline constexpr int kMatrixWidthMax = 128;
-
-// What an ESP32 build drives: one row of panels, 8 pixels high and 32 to 128 wide.
-inline constexpr DisplayLimits kEspDisplayLimits{
-    kMatrixWidthMin, kMatrixWidthMax, kMatrixHeight, kMatrixHeight,
-    static_cast<std::size_t>(kMatrixWidthMax) * kMatrixHeight};
+inline constexpr DisplayLimits kEspDisplayLimits = kBoardProfile.display;
+inline constexpr int kMatrixHeight = kEspDisplayLimits.minHeight;
+inline constexpr PanelColorOrder kDefaultColorOrder = kBoardProfile.colorOrder;
+inline constexpr bool kDefaultSerpentine = kBoardProfile.serpentine;
 
 // The width a row of `panels` panels, each `panelWidth` wide, gives, or 0 outside the envelope.
 // Overflow-safe for any stored value.
 inline constexpr int espMatrixWidth(int panelWidth, int panels) {
+  if (!kBoardProfile.panelConfigurable && panels != 1) return 0;
   return panelWidth > 0 && panels > 0 && panelWidth <= kEspDisplayLimits.maxWidth / panels &&
                  kEspDisplayLimits.accepts(panelWidth * panels, kMatrixHeight)
              ? panelWidth * panels
@@ -52,12 +50,12 @@ inline std::string enumNameChoices(const char* const* names, int count) {
 }
 
 struct MatrixLayout {
-  int panelWidth = 32;
+  int panelWidth = kEspDisplayLimits.minWidth;
   int panels = 1;
   PanelStart panelStart = PanelStart::TopLeft;
   Wiring panelWiring = Wiring::Rows;
-  PanelColorOrder panelColorOrder = PanelColorOrder::Grb;
-  bool panelSerpentine = true;
+  PanelColorOrder panelColorOrder = kDefaultColorOrder;
+  bool panelSerpentine = kDefaultSerpentine;
   bool panelChainReverse = false;
   bool panelChainSerpentine = false;
   bool mirror = false;

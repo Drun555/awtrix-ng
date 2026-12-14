@@ -19,6 +19,10 @@ template <int PIN>
 void addLedsOnPin(int ledCount) { FastLED.addLeds<NEOPIXEL, PIN>(g_leds, ledCount); }
 }
 
+uint32_t MatrixRenderer::estimatedWireTimeUs(const MatrixLayout& layout) {
+  return static_cast<uint32_t>(layout.ledCount()) * 30u;
+}
+
 bool MatrixRenderer::begin(int pin, const MatrixLayout& layout, uint8_t brightness) {
   if (g_leds) return ready();
   layout_ = layout;

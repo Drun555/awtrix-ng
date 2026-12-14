@@ -9,7 +9,7 @@
 
 #include "AppConfig.h"
 #include "core/CoreEngine.h"
-#include "core/SocProfile.h"
+#include "platform_settings/Board.h"
 #include "core/render/Color.h"
 #include "hal/IBoard.h"
 #include "system/HeapCaps.h"

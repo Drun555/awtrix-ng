@@ -20,6 +20,7 @@ class Esp32Board : public IBoard {
   const char* name() const override { return pins::activeProfile().label; }
   int matrixWidth() const override { return layout_.width(); }
   int matrixHeight() const override { return layout_.height(); }
+  uint32_t estimatedWireTimeUs() const override { return MatrixRenderer::estimatedWireTimeUs(layout_); }
   bool displayReady() const override { return renderer_.ready(); }
 
   void begin() override;

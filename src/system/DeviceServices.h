@@ -52,8 +52,10 @@ class DeviceSystem : public ISystemService {
         esp_sleep_enable_timer_wakeup(sleepMs_ * 1000ULL);
         if (wakePin_ >= 0) {
           const gpio_num_t g = static_cast<gpio_num_t>(wakePin_);
-          rtc_gpio_pullup_en(g);
-          rtc_gpio_pulldown_dis(g);
+          if (!pins::activeProfile().externallyPulledUpButtons.contains(wakePin_)) {
+            rtc_gpio_pullup_en(g);
+            rtc_gpio_pulldown_dis(g);
+          }
           esp_sleep_enable_ext0_wakeup(g, 0);
         }
         delay(200);

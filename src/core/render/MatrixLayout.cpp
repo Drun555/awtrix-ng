@@ -1,5 +1,7 @@
 #include "core/render/MatrixLayout.h"
 
+#include <algorithm>
+
 namespace awtrix {
 
 namespace {
@@ -17,8 +19,6 @@ int runIndex(int cx, int cy, int w, int h, bool vertical, bool serpentine, bool 
   const int step = (serpentine && (run & 1)) ? (w - 1 - cx) : cx;
   return run * w + (rightStart ? (w - 1 - step) : step);
 }
-
-int clampInt(int v, int lo, int hi) { return v < lo ? lo : (v > hi ? hi : v); }
 
 bool sameLayout(const MatrixLayout& a, const MatrixLayout& b) {
   return a.panelWidth == b.panelWidth && a.panels == b.panels && a.panelStart == b.panelStart &&
@@ -52,13 +52,18 @@ int MatrixLayout::xyToIndex(int x, int y) const {
 }
 
 MatrixLayout sanitizeMatrixLayout(MatrixLayout in, bool* changed) {
+  if (!kBoardProfile.panelConfigurable) {
+    const MatrixLayout fixed;
+    if (changed) *changed = !sameLayout(in, fixed);
+    return fixed;
+  }
   MatrixLayout out = in;
-  out.panelWidth = clampInt(in.panelWidth, 1, kMatrixWidthMax);
-  out.panels = clampInt(in.panels, 1, kMatrixWidthMax);
+  out.panelWidth = std::clamp(in.panelWidth, 1, kMatrixWidthMax);
+  out.panels = std::clamp(in.panels, 1, kMatrixWidthMax);
   if (static_cast<int>(in.panelStart) >= kPanelStartCount) out.panelStart = PanelStart::TopLeft;
   if (static_cast<int>(in.panelWiring) >= kWiringCount) out.panelWiring = Wiring::Rows;
   if (static_cast<int>(in.panelColorOrder) >= kPanelColorOrderCount)
-    out.panelColorOrder = PanelColorOrder::Grb;
+    out.panelColorOrder = kDefaultColorOrder;
 
   // A width/panel-count pair that lands outside the supported range is unusable, so fall back to
   // the stock layout and keep only the orientation flags the user set.

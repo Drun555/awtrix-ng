@@ -11,6 +11,7 @@
 #include "core/api/JsonWriter.h"
 #include "core/render/FontCatalog.h"
 #include "core/sound/AudioRouter.h"
+#include "platform_settings/Board.h"
 
 namespace awtrix {
 namespace api {

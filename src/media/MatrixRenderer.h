@@ -10,6 +10,7 @@ namespace awtrix {
 
 class MatrixRenderer {
  public:
+  static uint32_t estimatedWireTimeUs(const MatrixLayout& layout);
   bool begin(int pin, const MatrixLayout& layout, uint8_t brightness);
   void setLayout(const MatrixLayout& layout) {
     if (!ledsAllocated_ || (layout.width() == layout_.width() && layout.height() == layout_.height()))

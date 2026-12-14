@@ -21,6 +21,11 @@ Esp32Board::Esp32Board(const DeviceConfig& cfg) {
   buzzer_.setPin(pins_.buzzer);
   dfplayer_.setPins(pins_.dfRx, pins_.dfTx);
   dfplayerWired_ = pins_.dfplayerEnabled && pins_.dfRx >= 0 && pins_.dfTx >= 0;
+  // Boot gestures also work when there is too little memory to start the display.
+  for (int pin : {pins_.btnLeft, pins_.btnSelect, pins_.btnRight}) {
+    if (pin >= 0)
+      pinMode(pin, pins::activeProfile().externallyPulledUpButtons.contains(pin) ? INPUT : INPUT_PULLUP);
+  }
 }
 
 void Esp32Board::begin() {
@@ -29,9 +34,6 @@ void Esp32Board::begin() {
   if (layoutWasInvalid_)
     logf("matrix: stored panel layout invalid, using the %dx%d default", layout_.width(),
          layout_.height());
-  if (pins_.btnLeft >= 0) pinMode(pins_.btnLeft, INPUT_PULLUP);
-  if (pins_.btnSelect >= 0) pinMode(pins_.btnSelect, INPUT_PULLUP);
-  if (pins_.btnRight >= 0) pinMode(pins_.btnRight, INPUT_PULLUP);
   // 120 is only the brightness until the runtime's first frame applies the real level.
   if (!renderer_.begin(pins_.matrix, layout_, 120))
     logf("matrix: no output memory");
@@ -47,7 +49,7 @@ int Esp32Board::readBatteryMillivolts() {
 }
 int Esp32Board::readLdrRaw() { return pins_.ldr >= 0 ? analogRead(pins_.ldr) : 0; }
 
-// Buttons pull to ground against the internal pull-up, so LOW is pressed.
+// The buttons close to ground. Their idle level comes from the board or the internal pull-up.
 void Esp32Board::pollButtons(ButtonState& out) {
   out.left = pins_.btnLeft >= 0 && digitalRead(pins_.btnLeft) == LOW;
   out.select = pins_.btnSelect >= 0 && digitalRead(pins_.btnSelect) == LOW;
