@@ -4,7 +4,7 @@
 #include <cstdint>
 
 #include "media/RemoteImages.h"
-#include "platform/linux/images/PictureDecoder.h"
+#include "media/pictures/PictureDecoder.h"
 
 namespace awtrix::images {
 

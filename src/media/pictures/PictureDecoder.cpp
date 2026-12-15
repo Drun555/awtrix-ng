@@ -1,13 +1,12 @@
-#include "platform/linux/images/PictureDecoder.h"
+#include "media/pictures/PictureDecoder.h"
 
 #include <algorithm>
 #include <cstring>
 
 #include "core/AssetPaths.h"
 #include "media/ImageInfo.h"
-#include "platform/linux/images/JpegPicture.h"
-#include "platform/linux/images/PictureFit.h"
-#include "platform/linux/images/PngPicture.h"
+#include "media/pictures/PictureFit.h"
+#include "media/pictures/PngPicture.h"
 
 namespace awtrix::images {
 namespace {

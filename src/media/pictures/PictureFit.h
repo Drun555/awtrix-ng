@@ -1,7 +1,6 @@
 #pragma once
 
 #include <cstdint>
-#include <vector>
 
 #include "media/PodBuffer.h"
 
@@ -32,12 +31,12 @@ class PictureFit {
     uint64_t r = 0, g = 0, b = 0;
     uint32_t count = 0;
   };
-  static std::vector<Span> spans(int source, int offset, int cut, int target);
+  static bool spans(media::PodBuffer<Span>& out, int source, int offset, int cut, int target);
 
   int width_ = 0;
   int height_ = 0;
-  std::vector<Span> columns_, rows_;
-  std::vector<Cell> cells_;
+  media::PodBuffer<Span> columns_, rows_;
+  media::PodBuffer<Cell> cells_;
 };
 
 }

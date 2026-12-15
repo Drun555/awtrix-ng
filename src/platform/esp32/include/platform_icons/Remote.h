@@ -1,5 +1,9 @@
 #pragma once
 
+#ifdef AWTRIX_BOARD_PIXOO64
+#include "media/pictures/Remote.h"
+#else
+
 namespace awtrix {
 
 struct RemoteIconEntry {
@@ -14,3 +18,4 @@ class RemoteIconSource {
 };
 
 }
+#endif

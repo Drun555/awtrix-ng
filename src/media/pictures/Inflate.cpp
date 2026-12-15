@@ -1,6 +1,6 @@
-#include "platform/linux/images/Inflate.h"
+#include "media/pictures/Inflate.h"
 
-#include <vector>
+#include "media/PodBuffer.h"
 
 namespace awtrix::images {
 namespace {
@@ -38,9 +38,10 @@ int construct(Huffman& h, const uint8_t* lengths, int n) {
 class Inflater {
  public:
   Inflater(const ByteSpan* pieces, std::size_t count, const InflateSink& sink)
-      : pieces_(pieces), count_(count), sink_(sink), window_(kWindow) {}
+      : pieces_(pieces), count_(count), sink_(sink) {}
 
   bool run() {
+    if (!window_.resize(kWindow, kWindow)) return false;
     uint8_t method = 0, flags = 0;
     if (!next(method) || !next(flags) || (method & 0x0F) != 8 || (method >> 4) > 7 ||
         ((method << 8) | flags) % 31 != 0 || (flags & 0x20))
@@ -216,7 +217,7 @@ class Inflater {
   bool overrun_ = false;
   bool stopped_ = false;
   const InflateSink& sink_;
-  std::vector<uint8_t> window_;
+  media::PodBuffer<uint8_t> window_;
   std::size_t out_ = 0;
   std::size_t flushed_ = 0;
   std::size_t total_ = 0;

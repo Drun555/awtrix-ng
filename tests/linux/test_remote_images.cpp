@@ -11,8 +11,8 @@
 
 #include "platform/linux/host/vendor/httplib.h"
 #include "platform/linux/images/HttpPictureLoader.h"
-#include "platform/linux/images/PictureDecoder.h"
-#include "platform/linux/images/PictureFit.h"
+#include "media/pictures/PictureDecoder.h"
+#include "media/pictures/PictureFit.h"
 #include "platform/linux/images/RemoteImageStore.h"
 #include "platform/linux/net/HttpGet.h"
 #include "remote_image_fixtures.h"

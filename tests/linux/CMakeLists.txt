@@ -17,6 +17,13 @@ add_awtrix_test(NAME linux-frame-pacer SOURCES test_frame_pacer.cpp INCLUDES "${
 add_awtrix_test(NAME linux-on-demand-workers SOURCES test_on_demand_workers.cpp LIBRARIES awtrix_host TIMEOUT 60)
 add_awtrix_test(NAME linux-remote-images SOURCES test_remote_images.cpp LIBRARIES awtrix_images
   TIMEOUT 60)
+add_awtrix_test(NAME pixoo-pictures SOURCES test_pixoo_pictures.cpp
+  "${PROJECT_SOURCE_DIR}/src/platform/esp32/images/PixooPictures.cpp"
+  "${PROJECT_SOURCE_DIR}/src/media/pictures/PictureDecoder.cpp"
+  "${PROJECT_SOURCE_DIR}/src/media/pictures/Inflate.cpp"
+  "${PROJECT_SOURCE_DIR}/src/media/pictures/PictureFit.cpp"
+  "${PROJECT_SOURCE_DIR}/src/media/pictures/PngPicture.cpp"
+  DEFINITIONS AWTRIX_BOARD_PIXOO64 LIBRARIES awtrix_host tjpgd)
 add_awtrix_test(NAME linux-png SOURCES test_png.cpp LIBRARIES awtrix_images)
 add_awtrix_test(NAME linux-jpeg SOURCES test_jpeg.cpp LIBRARIES awtrix_images JPEG::JPEG)
 add_awtrix_test(NAME http-body-limit SOURCES test_http_body_limit.cpp

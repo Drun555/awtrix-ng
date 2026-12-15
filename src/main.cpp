@@ -291,6 +291,9 @@ void setup() {
          g_board->matrixWidth(), g_board->matrixHeight(),
          static_cast<unsigned>(g_board->matrixWidth() * g_board->matrixHeight() * sizeof(uint32_t)));
   }
+#ifdef AWTRIX_BOARD_PIXOO64
+  g_scriptIcon.setRemoteImages(&g_scriptHttp);
+#endif
   g_scriptIcon.setPanelSize(g_board->matrixWidth(), g_board->matrixHeight());
   g_canvas = &g_runtime->canvas();
   g_engine = &g_runtime->engine();

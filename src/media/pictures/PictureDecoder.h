@@ -12,6 +12,9 @@ namespace awtrix::images {
 // too many pixels.
 enum class DecodeFailure : uint8_t { None, Format, TooManyPixels, GifTooLarge, Unfit, Memory };
 
+// The platform supplies its JPEG decoder.
+DecodeFailure decodeJpeg(const uint8_t* data, std::size_t size, int width, int height, media::RemoteImage& out);
+
 // Fits an encoded picture, recognised by its content, to exactly width x height. A GIF that fits
 // is kept as it is, so it can still play. Safe on any thread.
 DecodeFailure decodePicture(const uint8_t* data, std::size_t size, int width, int height,

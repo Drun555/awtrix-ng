@@ -34,7 +34,7 @@ target_sources(awtrix_host PRIVATE
   "${PROJECT_SOURCE_DIR}/src/media/GifPlayer.cpp"
   "${PROJECT_SOURCE_DIR}/src/media/MicroGif.cpp"
   "${PROJECT_SOURCE_DIR}/src/media/ScriptIcon.cpp"
-  "${PROJECT_SOURCE_DIR}/src/platform/linux/images/RemoteScriptIcon.cpp"
+  "${PROJECT_SOURCE_DIR}/src/media/pictures/RemoteScriptIcon.cpp"
   "${PROJECT_SOURCE_DIR}/src/persistence/DeviceConfigJson.cpp"
   "${PROJECT_SOURCE_DIR}/src/persistence/SystemConfigApply.cpp"
   "${PROJECT_SOURCE_DIR}/src/persistence/SystemConfigApi.cpp"
@@ -75,7 +75,7 @@ target_link_libraries(awtrix_secrets PUBLIC awtrix_script_extensions awtrix_os a
 # Pictures from URLs: fetched, fitted and kept for every icon, script and layout that names one.
 find_package(JPEG REQUIRED)
 add_library(awtrix_images STATIC "${HOST_LIB_DIR}/images/HttpPictureLoader.cpp"
-  "${HOST_LIB_DIR}/images/PictureDecoder.cpp" "${HOST_LIB_DIR}/images/Inflate.cpp"
-  "${HOST_LIB_DIR}/images/JpegPicture.cpp" "${HOST_LIB_DIR}/images/PictureFit.cpp"
-  "${HOST_LIB_DIR}/images/PngPicture.cpp" "${HOST_LIB_DIR}/images/RemoteImageStore.cpp")
+  "${PROJECT_SOURCE_DIR}/src/media/pictures/PictureDecoder.cpp" "${PROJECT_SOURCE_DIR}/src/media/pictures/Inflate.cpp"
+  "${HOST_LIB_DIR}/images/JpegPicture.cpp" "${PROJECT_SOURCE_DIR}/src/media/pictures/PictureFit.cpp"
+  "${PROJECT_SOURCE_DIR}/src/media/pictures/PngPicture.cpp" "${HOST_LIB_DIR}/images/RemoteImageStore.cpp")
 target_link_libraries(awtrix_images PUBLIC awtrix_host PRIVATE JPEG::JPEG awtrix_warnings)

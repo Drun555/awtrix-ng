@@ -7,7 +7,7 @@
 #include <jpeglib.h>
 #include <jerror.h>
 
-#include "platform/linux/images/PictureFit.h"
+#include "media/pictures/PictureFit.h"
 
 namespace awtrix::images {
 namespace {

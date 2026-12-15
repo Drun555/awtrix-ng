@@ -5,9 +5,9 @@
 #include <string>
 #include <vector>
 
-#include "platform/linux/images/Inflate.h"
-#include "platform/linux/images/PictureDecoder.h"
-#include "platform/linux/images/PngPicture.h"
+#include "media/pictures/Inflate.h"
+#include "media/pictures/PictureDecoder.h"
+#include "media/pictures/PngPicture.h"
 #include "png_fixtures.h"
 
 using namespace awtrix;

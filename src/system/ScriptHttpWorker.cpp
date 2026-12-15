@@ -15,6 +15,9 @@
 #include "core/script/HttpBodyFilter.h"
 #include "core/script/ModbusTcp.h"
 #include "core/script/ScriptServices.h"
+#ifdef AWTRIX_BOARD_PIXOO64
+#include "media/pictures/PictureDecoder.h"
+#endif
 #include "system/HeapCaps.h"
 #include "system/HeapProbe.h"
 #include "system/Log.h"
@@ -64,6 +67,35 @@ class FilterSink : public Stream {
   script::HttpBodyFilter& filter_;
 };
 
+#ifdef AWTRIX_BOARD_PIXOO64
+// Keep compressed bytes out of both the VM and internal RAM. Enforce the limit
+// even with chunked transfer encoding or a dishonest Content-Length.
+class PictureSink : public Stream {
+ public:
+  bool begin(int length) {
+    return length != 0 && (length < 0 || bytes.resize(length, images::PixooPictures::kMaxBytes));
+  }
+  size_t write(uint8_t b) override { return write(&b, 1); }
+  size_t write(const uint8_t* data, size_t len) override {
+    constexpr auto limit = images::PixooPictures::kMaxBytes;
+    const auto at = used;
+    if (len > limit - used || !bytes.resize(used + len, limit)) {
+      setWriteError();
+      return 0;
+    }
+    std::memcpy(bytes.data() + at, data, len);
+    used += len;
+    return len;
+  }
+  int available() override { return 0; }
+  int read() override { return -1; }
+  int peek() override { return -1; }
+  void flush() override {}
+  media::PodBuffer<uint8_t> bytes;
+  size_t used = 0;
+};
+#endif
+
 struct RequestEnd {
   int64_t deadlineMs;
   const std::atomic<bool>& stop;
@@ -103,6 +135,21 @@ bool ScriptHttpWorker::startTask() {
 // later through the result callback. False means it was not even accepted, which the script sees
 // as cb(nil, 0).
 bool ScriptHttpWorker::request(script::HttpRequest req) {
+  return enqueue(std::move(req), -1);
+}
+
+#ifdef AWTRIX_BOARD_PIXOO64
+bool ScriptHttpWorker::queuePicture(int slot, std::string url) {
+  if (!media::heap::psramUsable()) return false;
+  script::HttpRequest req;
+  req.method = "GET";
+  req.url = std::move(url);
+  req.timeoutSec = 15;
+  return enqueue(std::move(req), slot);
+}
+#endif
+
+bool ScriptHttpWorker::enqueue(script::HttpRequest req, int8_t pictureSlot) {
   if (!onResult_) return false;
   if (!WiFi.isConnected()) {
     if (script::modbus::isUrl(req.url)) logf("modbus: offline");
@@ -124,7 +171,7 @@ bool ScriptHttpWorker::request(script::HttpRequest req) {
   if (req.maxBytes == 0) req.maxBytes = script::kMaxHttpBody;
 
   pending_.fetch_add(1, std::memory_order_relaxed);
-  queue_.push(Queued{std::move(req), 0, 0, monotonicMs()});
+  queue_.push(Queued{std::move(req), pictureSlot, 0, 0, monotonicMs()});
   return true;
 }
 
@@ -132,9 +179,12 @@ void ScriptHttpWorker::cancel(uint32_t id) {
   if (running_.load(std::memory_order_relaxed) == id) stopRunning_.store(true, std::memory_order_relaxed);
 }
 
-void ScriptHttpWorker::giveUp(uint32_t id) {
+void ScriptHttpWorker::giveUp(const Queued& q) {
+#ifdef AWTRIX_BOARD_PIXOO64
+  if (q.pictureSlot >= 0) return publish(q.pictureSlot, {});
+#endif
   script::HttpResult res;
-  res.id = id;
+  res.id = q.req.id;
   onResult_(std::move(res));
 }
 
@@ -164,7 +214,7 @@ void ScriptHttpWorker::run() {
     }
     const int64_t budgetMs = script::httpBudgetMs(q.req.timeoutSec, monotonicMs() - q.queuedAtMs);
     if (budgetMs <= 0) {
-      giveUp(q.req.id);
+      giveUp(q);
       pending_.fetch_sub(1, std::memory_order_relaxed);
       continue;
     }
@@ -182,14 +232,14 @@ void ScriptHttpWorker::run() {
       }
       logf("script http: heap too tight for TLS (%u free, %u largest) after %u tries, skipped %s",
            static_cast<unsigned>(freeHeap), static_cast<unsigned>(largestBlock),
-           static_cast<unsigned>(q.tightTries) + 1, q.req.url.c_str());
-      giveUp(q.req.id);
+           static_cast<unsigned>(q.tightTries) + 1, q.pictureSlot >= 0 ? "picture" : q.req.url.c_str());
+      giveUp(q);
       const bool moreQueued = pending_.fetch_sub(1, std::memory_order_relaxed) > 1;
       if (moreQueued) vTaskDelay(kFetchGapTicks);
       continue;
     }
     running_.store(q.req.id, std::memory_order_relaxed);
-    fetch(q.req, budgetMs);
+    fetch(q, budgetMs);
     running_.store(0, std::memory_order_relaxed);
     stopRunning_.store(false, std::memory_order_relaxed);
     const bool moreQueued = pending_.fetch_sub(1, std::memory_order_relaxed) > 1;
@@ -209,7 +259,8 @@ int64_t ScriptHttpWorker::connectedForMs() {
 
 // Runs on the worker task and blocks for as long as the request takes. The clients are stack-local
 // on purpose, so a TLS session's memory is handed straight back when this returns.
-void ScriptHttpWorker::fetch(const script::HttpRequest& req, int64_t budgetMs) {
+void ScriptHttpWorker::fetch(const Queued& q, int64_t budgetMs) {
+  const auto& req = q.req;
   if (script::modbus::isUrl(req.url)) {
     fetchModbus(req);
     return;
@@ -243,7 +294,8 @@ void ScriptHttpWorker::fetch(const script::HttpRequest& req, int64_t budgetMs) {
   // Connection reuse would keep a socket, and for https a whole TLS context, alive between
   // unrelated script fetches; the heap is worth more here than the handshake.
   http.setReuse(false);
-  http.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);
+  // Signed image URLs may contain secrets. Avoid logging them or following redirects.
+  if (q.pictureSlot < 0) http.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);
   if (http.begin(client, req.url.c_str())) {
     // addHeader() silently drops User-Agent; the agent has a setter of its own.
     const char* agent = "AWTRIX-NG";
@@ -256,6 +308,25 @@ void ScriptHttpWorker::fetch(const script::HttpRequest& req, int64_t budgetMs) {
     const int code = http.sendRequest(
         req.method.c_str(),
         reinterpret_cast<uint8_t*>(const_cast<char*>(req.body.data())), req.body.size());
+#ifdef AWTRIX_BOARD_PIXOO64
+    if (q.pictureSlot >= 0) {
+      PictureSink sink;
+      const int length = http.getSize();
+      const int n = code == 200 && sink.begin(length) ? http.writeToStream(&sink) : -1;
+      http.end();
+      media::RemoteImage image;
+      if (n > 0 && static_cast<size_t>(n) == sink.used && (length < 0 || n == length) && !end.reached()) {
+        const auto failure = images::decodePicture(sink.bytes.data(), sink.used, kSide, kSide, image);
+        if (failure != images::DecodeFailure::None) {
+          logdbg("script picture: decode failed (%u)", static_cast<unsigned>(failure));
+          image = {};
+        }
+      } else {
+        logdbg("script picture: incomplete response (HTTP %d, %d bytes)", code, n);
+      }
+      return publish(q.pictureSlot, std::move(image));
+    }
+#endif
     if (code > 0) {
       script::HttpBodyFilter filter;
       filter.begin(req.find, req.keep, script::bodyCapWithinHeapGrowth(req.maxBytes));
@@ -273,6 +344,7 @@ void ScriptHttpWorker::fetch(const script::HttpRequest& req, int64_t budgetMs) {
     }
     http.end();
   } else {
+    if (q.pictureSlot >= 0) return giveUp(q);
     logdbg("script http: cannot open %s", req.url.c_str());
   }
 

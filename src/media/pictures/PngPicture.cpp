@@ -1,13 +1,12 @@
-#include "platform/linux/images/PngPicture.h"
+#include "media/pictures/PngPicture.h"
 
 #include <algorithm>
 #include <cstdlib>
 #include <cstring>
 #include <utility>
-#include <vector>
 
-#include "platform/linux/images/Inflate.h"
-#include "platform/linux/images/PictureFit.h"
+#include "media/pictures/Inflate.h"
+#include "media/pictures/PictureFit.h"
 
 namespace awtrix::images {
 namespace {
@@ -122,7 +121,7 @@ DecodeFailure decodePng(const uint8_t* data, std::size_t size, int width, int he
   if (size < 8 || std::memcmp(data, kSignature, 8) != 0) return DecodeFailure::Format;
   Png png;
   bool header = false;
-  std::vector<ByteSpan> compressed;
+  media::PodBuffer<ByteSpan> compressed;
   for (std::size_t at = 8; at + 12 <= size;) {
     const uint32_t length = bigEndian(data + at);
     if (length > size - at - 12) return DecodeFailure::Format;
@@ -155,7 +154,11 @@ DecodeFailure decodePng(const uint8_t* data, std::size_t size, int width, int he
         for (uint32_t i = 0; i < length / 2; ++i) png.key[i] = static_cast<unsigned>(chunk[i * 2]) << 8 | chunk[i * 2 + 1];
       }
     } else if (std::memcmp(type, "IDAT", 4) == 0) {
-      if (length) compressed.push_back({chunk, length});
+      if (length) {
+        const auto n = compressed.size();
+        if (!compressed.resize(n + 1, size / 13)) return DecodeFailure::Memory;
+        compressed[n] = {chunk, length};
+      }
     } else if (std::memcmp(type, "IEND", 4) == 0) {
       break;
     }
@@ -173,7 +176,9 @@ DecodeFailure decodePng(const uint8_t* data, std::size_t size, int width, int he
   const std::size_t bitsPerPixel = static_cast<std::size_t>(png.channels) * png.depth;
   const std::size_t stride = (png.width * bitsPerPixel + 7) / 8;
   const std::size_t step = std::max<std::size_t>(1, bitsPerPixel / 8);
-  std::vector<uint8_t> row(stride + 1), previous(stride + 1, 0);
+  media::PodBuffer<uint8_t> row, previous;
+  if (!row.resize(stride + 1) || !previous.resize(stride + 1)) return DecodeFailure::Memory;
+  std::memset(previous.data(), 0, previous.size());
   std::size_t filled = 0;
   uint32_t y = 0;
   bool broken = false;

@@ -1,6 +1,6 @@
 #include "platform/linux/images/HttpPictureLoader.h"
 
-#include "platform/linux/images/PictureDecoder.h"
+#include "media/pictures/PictureDecoder.h"
 #include "core/net/Url.h"
 
 namespace awtrix::images {

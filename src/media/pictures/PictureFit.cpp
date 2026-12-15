@@ -1,4 +1,4 @@
-#include "platform/linux/images/PictureFit.h"
+#include "media/pictures/PictureFit.h"
 
 #include <algorithm>
 #include <array>
@@ -34,19 +34,20 @@ int64_t divRound(int64_t a, int64_t b) { return (a + b / 2) / b; }
 
 // Shrinking, every source pixel of the cut feeds the one target pixel it falls in, so each target
 // pixel gets at least one. Growing, every target pixel takes the source pixel under its centre.
-std::vector<PictureFit::Span> PictureFit::spans(int source, int offset, int cut, int target) {
-  std::vector<Span> out(static_cast<std::size_t>(source));
+bool PictureFit::spans(media::PodBuffer<Span>& out, int source, int offset, int cut, int target) {
+  if (!out.resize(source, source)) return false;
+  std::fill_n(out.data(), out.size(), Span{});
   if (cut >= target) {
     for (int s = offset; s < offset + cut; ++s)
       out[s].first = out[s].last = static_cast<int16_t>(static_cast<int64_t>(s - offset) * target / cut);
-    return out;
+    return true;
   }
   for (int t = 0; t < target; ++t) {
     Span& span = out[offset + static_cast<int>((2LL * t + 1) * cut / (2LL * target))];
     if (span.last < span.first) span.first = static_cast<int16_t>(t);
     span.last = static_cast<int16_t>(t);
   }
-  return out;
+  return true;
 }
 
 bool PictureFit::begin(int sourceWidth, int sourceHeight, int width, int height) {
@@ -61,9 +62,11 @@ bool PictureFit::begin(int sourceWidth, int sourceHeight, int width, int height)
     cutHeight = std::max<int64_t>(1, divRound(static_cast<int64_t>(sourceWidth) * height, width));
   width_ = width;
   height_ = height;
-  columns_ = spans(sourceWidth, static_cast<int>((sourceWidth - cutWidth) / 2), static_cast<int>(cutWidth), width);
-  rows_ = spans(sourceHeight, static_cast<int>((sourceHeight - cutHeight) / 2), static_cast<int>(cutHeight), height);
-  cells_.assign(static_cast<std::size_t>(width) * height, Cell{});
+  const auto count = static_cast<std::size_t>(width) * height;
+  if (!spans(columns_, sourceWidth, (sourceWidth - cutWidth) / 2, cutWidth, width) ||
+      !spans(rows_, sourceHeight, (sourceHeight - cutHeight) / 2, cutHeight, height) ||
+      !cells_.resize(count, count)) return false;
+  std::fill_n(cells_.data(), count, Cell{});
   return true;
 }
 
