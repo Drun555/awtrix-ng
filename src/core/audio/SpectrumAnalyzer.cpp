@@ -77,7 +77,8 @@ bool SpectrumAnalyzer::analyze(const int16_t* pcm, int samples, int channels, in
 
   const int used = std::min(samples, kN);
   float mean = 0.f;
-  if (scaling_ == Scaling::Fixed) {
+  const bool fixed = scaling_ != Scaling::Adaptive;
+  if (fixed) {
     for (int n = 0; n < used; ++n) {
       mean += channels == 2 ? (pcm[n * 2] + pcm[n * 2 + 1]) * 0.5f : pcm[n];
     }
@@ -121,15 +122,15 @@ bool SpectrumAnalyzer::analyze(const int16_t* pcm, int samples, int channels, in
     bandDb[i] = toDb(energy);
     frameMax = std::max(frameMax, bandDb[i]);
   }
-  const bool fixed = scaling_ == Scaling::Fixed;
   // Parseval normalization for the one-sided, windowed spectrum. No frame-dependent gain.
   ref_ = fixed ? kFixedUpperDb + toDb(kN * windowPower * 0.5f)
                : std::max(frameMax, std::max(kAgcFloorDb, ref_ - kAgcDecayDbPerSec * secs));
-  const float range = fixed ? kFixedRangeDb : kRangeDb;
+  const float fixedRange = scaling_ == Scaling::FixedWide ? kFixedWideRangeDb : kFixedRangeDb;
+  const float range = fixed ? fixedRange : kRangeDb;
   for (int i = 0; i < kBandCount; ++i) out.bands[i] = scale(bandDb[i], ref_, range);
 
   if (fixed) {
-    out.level = scale(levelDb, kFixedUpperDb, kFixedRangeDb);
+    out.level = scale(levelDb, kFixedUpperDb, range);
   } else {
     levelRef_ = std::max(levelDb, std::max(kLevelFloorDb, levelRef_ - kAgcDecayDbPerSec * secs));
     levelMin_ = std::min(levelDb, levelMin_ + kAgcDecayDbPerSec * secs);

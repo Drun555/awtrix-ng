@@ -14,6 +14,7 @@ struct FakeI2s {
   size_t available = 0;
   int frequency = -1;
   int sampleIndex = 0;
+  double amplitude = 0.125;
 } hw;
 }
 
@@ -46,7 +47,7 @@ int i2s_read(int, void* dst, size_t room, size_t* bytes, unsigned wait) {
     const auto index = hw.sampleIndex++;
     const double sample = hw.frequency < 0 ? (index % 32 < 16 ? 1.0 : -1.0) :
         std::sin(6.28318530718 * hw.frequency * index / 32000.0);
-    static_cast<int32_t*>(dst)[i] = static_cast<int32_t>(sample * (1 << 28));
+    static_cast<int32_t*>(dst)[i] = static_cast<int32_t>(sample * hw.amplitude * 2147483648.0);
   }
   hw.available -= count;
   *bytes = count * sizeof(int32_t);
@@ -88,6 +89,24 @@ static void test_only_visible_demand_starts_capture_and_idle_releases_it() {
   TEST_ASSERT_FALSE(mic.analysis(520, false, stats));
   TEST_ASSERT_FALSE(mic.analysis(525, true, stats));
   TEST_ASSERT_EQUAL_INT(2, hw.installs);
+}
+
+static void test_quiet_voice_band_survives_but_room_floor_stays_dark() {
+  for (int db : {-79, -70, -64, -54, -36}) {
+    hw = {};
+    hw.frequency = 1000;
+    hw.amplitude = std::sqrt(2.0) * std::pow(10.0, db / 20.0);
+    awtrix::pixoo64::Microphone mic;
+    awtrix::audio::FrameStats stats;
+    TEST_ASSERT_FALSE(mic.analysis(0, true, stats));
+    hw.available = 1024;
+    mic.tick(32);
+    TEST_ASSERT_TRUE(mic.analysis(32, true, stats));
+    const auto strongest = *std::max_element(std::begin(stats.bands), std::end(stats.bands));
+    TEST_ASSERT_INT_WITHIN(1, std::max(0, (db + 69) * 5), stats.level);
+    if (db < -69) TEST_ASSERT_EQUAL_UINT8(0, strongest);
+    else TEST_ASSERT_GREATER_THAN_UINT8(0, strongest);
+  }
 }
 
 static void test_failures_power_down_and_only_release_an_owned_port() {
@@ -163,6 +182,7 @@ static void test_pitch_only_listens_on_demand_and_returns_fresh_mono_pitch() {
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_only_visible_demand_starts_capture_and_idle_releases_it);
+  RUN_TEST(test_quiet_voice_band_survives_but_room_floor_stays_dark);
   RUN_TEST(test_failures_power_down_and_only_release_an_owned_port);
   RUN_TEST(test_keeps_delivering_windows_at_30_and_60_fps);
   RUN_TEST(test_pitch_only_listens_on_demand_and_returns_fresh_mono_pitch);

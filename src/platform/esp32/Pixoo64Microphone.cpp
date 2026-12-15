@@ -27,7 +27,9 @@ constexpr gpio_num_t kEnable = static_cast<gpio_num_t>(kMicEnablePin);
 }
 
 struct Microphone::Capture {
-  audio::PcmAnalysis cache{audio::SpectrumAnalyzer::Scaling::Fixed};
+  // On the REV1-2, speech at listening distance peaked around -61 dBFS
+  // per band. Map -69..-18 dBFS to 0..255 without amplifying the PCM.
+  audio::PcmAnalysis cache{audio::SpectrumAnalyzer::Scaling::FixedWide};
   audio::PitchDetector detector;
   std::array<int32_t, audio::kFftSize> words;
   std::array<int16_t, audio::kFftSize> pcm;
