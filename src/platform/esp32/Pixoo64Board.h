@@ -16,6 +16,8 @@ inline constexpr int kMicBclkPin = 18;
 inline constexpr int kMicWordSelectPin = 19;
 inline constexpr int kMicDataInPin = 5;
 inline constexpr int kMicEnablePin = 21;
+// REV1.1 mainboards gate the 5 V LED rail through load switches: high = on. REV1-2 has no gate.
+inline constexpr int kLedRailPin = 22;
 inline constexpr int kPanelSide = 64;
 
 }
@@ -29,6 +31,7 @@ inline const SocProfile& pixoo64Profile() {
       {pixoo64::kMicBclkPin, pixoo64::kMicBclkPin, "the microphone bit clock"},
       {pixoo64::kMicWordSelectPin, pixoo64::kMicWordSelectPin, "the microphone word select"},
       {pixoo64::kMicEnablePin, pixoo64::kMicEnablePin, "the microphone enable"},
+      {pixoo64::kLedRailPin, pixoo64::kLedRailPin, "the LED power rail"},
       {pixoo64::kClockPin, pixoo64::kClockPin, "the display clock"},
       {pixoo64::kSelectPin, pixoo64::kSelectPin, "the display chip select"},
   };
