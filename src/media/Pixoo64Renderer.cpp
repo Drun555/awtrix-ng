@@ -3,8 +3,10 @@
 #include "media/MatrixRenderer.h"
 
 #include <Arduino.h>
+#include <Preferences.h>
 #include <SPI.h>
 #include <esp_heap_caps.h>
+#include <esp_system.h>
 #include <new>
 
 #include "media/Pixoo64Packet.h"
@@ -32,6 +34,47 @@ void sendCommand(uint8_t command, const uint8_t (&payload)[N]) {
   alignas(uint32_t) uint8_t bytes[pixoo64::kChunkBytes];
   pixoo64::packCommand(bytes, command, payload);
   transmit(bytes, sizeof(bytes));
+}
+
+// Inrush from an abrupt turn-on can sag 3V3 and reset the ESP32, so the gate is ramped by PWM.
+// If the previous attempt never finished, or the last reset was a brownout, this boot leaves the
+// panel dark: the web interface has to stay reachable for an update.
+void enableLedRail() {
+  constexpr int kChannel = 8;  // low-speed group; the Pixoo build drives no other LEDC output
+  constexpr int kBits = 8;
+  constexpr int kRampMs = 120;
+  constexpr uint32_t kSettleMs = 250;
+  constexpr const char* kPendingKey = "pending";
+
+  Preferences prefs;
+  const bool stored = prefs.begin("pixoorail", false);
+  const bool unfinished = stored && prefs.getBool(kPendingKey, false);
+  if (unfinished || esp_reset_reason() == ESP_RST_BROWNOUT) {
+    if (unfinished) prefs.putBool(kPendingKey, false);
+    pinMode(pixoo64::kLedRailPin, OUTPUT);
+    digitalWrite(pixoo64::kLedRailPin, LOW);
+    logf("pixoo: LED rail left off after a %s", unfinished ? "failed power-up" : "brownout");
+    return;
+  }
+  if (stored) prefs.putBool(kPendingKey, true);
+
+  bool ramped = ledcSetup(kChannel, 1000, kBits) != 0;
+  if (ramped) {
+    ledcWrite(kChannel, 0);
+    ledcAttachPin(pixoo64::kLedRailPin, kChannel);
+    for (int ms = 1; ms <= kRampMs; ++ms) {
+      ledcWrite(kChannel, (ms << kBits) / kRampMs);
+      delay(1);
+    }
+    // The output latch goes high before the pin returns to it, so the rail never drops.
+    gpio_set_level(static_cast<gpio_num_t>(pixoo64::kLedRailPin), 1);
+    ledcDetachPin(pixoo64::kLedRailPin);
+  }
+  pinMode(pixoo64::kLedRailPin, OUTPUT);
+  digitalWrite(pixoo64::kLedRailPin, HIGH);
+  delay(kSettleMs);
+  if (stored) prefs.putBool(kPendingKey, false);
+  logf("pixoo: LED rail on (GPIO%d%s)", pixoo64::kLedRailPin, ramped ? ", ramped" : "");
 }
 
 }
@@ -70,6 +113,7 @@ bool MatrixRenderer::begin(int /*pin*/, const MatrixLayout& layout, uint8_t brig
   sendCommand(0x22, current);
   setBrightness(brightness);
   transmit(g_frame->bytes, pixoo64::kFrameBytes);
+  enableLedRail();
   return true;
 }
 
