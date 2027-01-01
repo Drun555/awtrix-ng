@@ -18,6 +18,8 @@ inline constexpr int kMicDataInPin = 5;
 inline constexpr int kMicEnablePin = 21;
 // REV1.1 mainboards gate the 5 V LED rail through load switches: high = on. REV1-2 has no gate.
 inline constexpr int kLedRailPin = 22;
+// Passive buzzer BUZ1 on ribbon pin 1 of the REV1.1 panel, driven by LEDC channel 0.
+inline constexpr int kBuzzerPin = 23;
 inline constexpr int kPanelSide = 64;
 
 }
@@ -45,6 +47,7 @@ inline const SocProfile& pixoo64Profile() {
     p.defaults = PinSet{pixoo64::kDataPin};
     p.defaults.btnSelect = pixoo64::kPowerButtonPin;
     p.defaults.btnRight = pixoo64::kBrightnessButtonPin;
+    p.defaults.buzzer = pixoo64::kBuzzerPin;
     p.externallyPulledUpButtons = {buttons, detail::countOf(buttons)};
     return p;
   }();
