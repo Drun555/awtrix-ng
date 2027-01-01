@@ -44,6 +44,7 @@ static void panel_geometry_and_pins_are_fixed() {
   TEST_ASSERT_TRUE(soc.externallyPulledUpButtons.contains(cfg.pinBtnSelect));
   TEST_ASSERT_TRUE(soc.externallyPulledUpButtons.contains(cfg.pinBtnRight));
   TEST_ASSERT_TRUE(pins::isRtcWakePin(cfg.pinBtnSelect, soc));
+  TEST_ASSERT_EQUAL_INT(23, cfg.pinBuzzer);
   TEST_ASSERT_EQUAL_INT(-1, cfg.pinI2cSda);
   for (int gpio : {5, 16, 17, 18, 19, 21, 25, 26, 33, 34, 35, 36}) {
     auto pins = cfg.pinSet();
